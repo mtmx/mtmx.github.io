@@ -1,0 +1,1445 @@
+---
+title: "Toutous"
+author: "Mathieu"
+showonlyimage: false
+draft: false
+date: "2026-12-29"
+image: img/img_chiens.png
+weight: 0
+type: "post"
+description: "Des toutous pour tous les goûts"
+categories: ["animaux"]
+resources:
+  - data/surrep_race_dep.csv
+  - data/deps.geojson
+  - img_hund/source/*.png
+  - js/surrep.js
+
+---
+```{r locale, include=FALSE, results='hide'}
+
+
+Sys.setlocale("LC_TIME", "fr_FR.UTF-8") 
+```
+
+
+```{r setup, echo=F, message=F, warning=F ,eval=T, include=T}
+
+knitr::opts_chunk$set(echo = TRUE)
+
+
+library(data.table)
+library(tidyverse)
+library(hrbrthemes)
+library(ggplot2)
+library(ggimage)
+library(cowplot)
+library(hrbrthemes)
+library(ggrepel)
+library(glue)
+library(rnaturalearth)
+library(sf)
+library(janitor)
+library(cartogram)
+library(scales)
+library(rmapshaper)
+library(shadowtext)
+library(patchwork)
+
+
+# register_gfont("Phosphate Inline")
+# register_gfont("Avenir Black")
+
+# gdtools::register_gfont(family = "Phosphate Inline")
+# html_dep <- gdtools::gfontHtmlDependency(family = "Phosphate Inline")
+
+# fonds de carte
+
+# contours pays
+REF_NED_pays.niv1 <- ne_countries(scale = "large",returnclass = "sf" )
+
+ned_etats_fra <- ne_states(country = 'France',   returnclass = "sf")  %>%
+  filter(!iso_3166_2 %in% c("FR-GF", "FR-GP", "FR-GP", "FR-MQ", "FR-RE", "FR-YT"))
+ned_etats_por <- ne_states(country = 'Portugal',   returnclass = "sf")  %>%
+  st_transform(crs = 3035)
+ned_etats_nor <- ne_states(country = 'Norway',   returnclass = "sf") %>%
+  st_transform(crs = 3035)
+
+ned_pays_full <- ne_countries(type = 'countries', scale = 'large', returnclass = "sf")  %>%
+  st_transform(crs = 3035) %>%
+  select(adm0_a3, name_en) %>%
+  filter(!adm0_a3 %in% "FRA") %>%
+  rbind.data.frame(ned_etats_fra  %>%
+                     st_transform(crs = 3035) %>%
+                     select(adm0_a3) %>%
+                     mutate(name_en = "France") %>%
+                     group_by(adm0_a3, name_en) %>%
+                     summarise())
+
+library(rmapshaper)
+ned_pays_full.s <-
+  ned_pays_full %>%
+  ms_simplify(., keep = 0.05)
+
+
+
+# import des sources 
+
+
+#### stats europe
+
+library(readxl)
+
+df_pays_europe <- read_xls("./data/data_europeanpetfood_pays.xls", sheet = "data_animaux") %>%
+  mutate(pays =case_when(pays %in% "BELGUIM" ~ "BELGIUM", TRUE ~ pays)) %>%
+  mutate_at(c('nb_oiseaux', 'nb_poissons', 'nb_petits_mammiferes','nb_terraria'), as.numeric)
+
+REF_pays_europe <- REF_NED_pays.niv1 %>%
+  mutate(pays = toupper(name_en)) %>%
+  left_join(df_pays_europe, by = "pays") %>%
+  filter(!is.na(nb_chiens))
+
+df_pays_europe.tr <-
+  df_pays_europe %>%
+  pivot_longer(
+    cols = starts_with("nb"),
+    names_to = "indic",
+    # names_prefix = "wk",
+    values_to = "nb",
+    values_drop_na = TRUE
+  ) %>%
+  mutate(indic = case_when(indic %in% "nb_chiens" ~ "Chiens",
+                           indic %in% "nb_chats" ~ "Chats",
+                           indic %in% "nb_oiseaux" ~ "Oiseaux",
+                           indic %in% "nb_poissons" ~ "Poissons",
+                           indic %in% "nb_petits_mammiferes" ~ "Petits mammifères (lapins...)",
+                           indic %in% "nb_terraria" ~ "Terrariums (tortues...)",
+                           TRUE ~ ""
+  ))
+
+
+### france ICAD dep
+
+icad_CC_REF <- fread( "./data/ref_icad_infos.csv")
+
+cpt_scc_parc_dep_race.stats_hundexp <- fread("./data/cpt_scc_parc_dep_race.stats_hundexp_full.2023.csv", colClasses = c("character","character", "numeric", "numeric" ))
+
+cpt_scc_parc_dep_race.stats_hundexp.2012 <- fread("./data/cpt_scc_parc_dep_race.stats_hundexp_full.2012.csv", colClasses = c("character","character", "numeric", "numeric" ))
+
+
+# carto dep
+GEO_DEP_zoomIDF.s <- st_read("./data/carto_dep.gpkg", quiet=T) %>%
+  mutate(INSEE_DEP = case_when(INSEE_DEP %in% c("2A","2B") ~ "20",
+                               TRUE ~ INSEE_DEP)) %>%
+  group_by(INSEE_DEP) %>%
+  summarise() %>%
+  ungroup() 
+
+# parc communes
+df_scc_parc_communes_ci2022.tr <- fread("./data/df_scc_parc_communes_2022.csv")
+comm_cog2022_commarr <- st_read( "./data/comm_cog2022_commarr_s.gpkg", quiet=T)
+
+# UU / grille densité
+zonage_GR <- fread( "./data/zonage_GR.csv")
+
+zonage_UU <- readxl::read_excel("./data/UU2020_au_01-01-2023.xlsx",
+                                sheet = "Composition_communale",
+                                skip = 5)
+data_filo_uu <- fread( "./data/data_filo2020_uu.csv")
+
+### theme
+
+
+
+mon_theme <- function(base_size = 12, base_family = "sans") {
+  theme_ipsum(base_size = base_size, base_family = base_family) %+replace%
+    theme(axis.title = element_blank(),
+          axis.text.y = element_text( size =10, color = "grey"),
+          axis.text.x = element_text(angle = 45, face = "italic",size =9, color = "grey"),
+          # text = element_text(family = "Avenir Black"),
+          # plot.title = element_text(family = "Phosphate Inline"),
+          # plot.subtitle = element_text(family = "Phosphate Inline"),
+          # plot.caption = element_text(family = "Avenir Black"),
+          # text = element_text(family = "Roboto condensed"),
+          # plot.title = element_text(family = "Roboto condensed", size = 15),
+          # plot.subtitle = element_text(family = "Roboto condensed", size = 10),
+          # plot.caption = element_text(family = "Roboto condensed", size = 8),
+          text = element_text(family = "Avenir Black"),
+          plot.title = element_text(family = "Phosphate Inline", size = 15,margin = margin(b = 10)),
+          plot.subtitle = element_text(family = "Avenir Black", size = 10,margin = margin(b = 10)),
+          plot.caption = element_text(family = "Avenir Black", size = 8),
+          panel.background = element_rect(fill = "white", colour = "white"),
+          plot.background = element_rect(fill = "white", colour = "white"),
+          # legend.position = c(0.95,0.95),
+          legend.position = "right",
+          legend.direction = "vertical",
+          panel.grid = element_blank(),
+          panel.border = element_blank(),
+          
+          plot.margin = unit(c(0.05, 0.05, 0.05, 0.05), "cm"),
+          panel.margin = unit(c(0.05, 0.05, 0.05, 0.05), "cm")) 
+}
+
+
+# 
+# fonction pour gérer accents
+conv_accents <- function(x) {
+  x <- gsub(pattern = "è", replacement = "&egrave;", x = x)
+  x <- gsub(pattern = "é", replacement = "&eacute;", x = x)
+  x <- gsub(pattern = "ê", replacement = "&ecirc;", x = x)
+  x <- gsub(pattern = "ë", replacement = "&euml;", x = x)
+  x <- gsub(pattern = "î", replacement = "&icirc;", x = x)
+  x <- gsub(pattern = "ï", replacement = "&iuml;", x = x)
+  x <- gsub(pattern = "û", replacement = "&ucirc;", x = x)
+  x <- gsub(pattern = "ü", replacement = "&uuml;", x = x)
+  x <- gsub(pattern = "ô", replacement = "&ocirc;", x = x)
+  x <- gsub(pattern = "à", replacement = "&agrave;", x = x)
+  x <- gsub(pattern = "â", replacement = "&acirc;", x = x)
+  x <- gsub(pattern = "ç", replacement = "&ccedil;", x = x)
+  
+  x <- gsub(pattern = "è", replacement = "&Egrave;", x = x)
+  x <- gsub(pattern = "é", replacement = "&Eacute;", x = x)
+  x <- gsub(pattern = "ê", replacement = "&Ecirc;", x = x)
+  x <- gsub(pattern = "ë", replacement = "&Euml;", x = x)
+  x <- gsub(pattern = "î", replacement = "&Icirc;", x = x)
+  x <- gsub(pattern = "ï", replacement = "&Iuml;", x = x)
+  x <- gsub(pattern = "û", replacement = "&Ucirc;", x = x)
+  x <- gsub(pattern = "ü", replacement = "&Uuml;", x = x)
+  x <- gsub(pattern = "ô", replacement = "&Ocirc;", x = x)
+  x <- gsub(pattern = "à", replacement = "&Agrave;", x = x)
+  x <- gsub(pattern = "â", replacement = "&Acirc;", x = x)
+  x <- gsub(pattern = "ç", replacement = "&Ccedil;", x = x)
+  x <- gsub(pattern = "'", replacement = "&apos;", x = x)
+  
+  return(x)
+}
+
+
+tooltip_css <- "background-color:white;padding:2px;font-size: 80%;color: white"
+
+```
+
+
+
+
+
+
+Quelle place pour le chien dans le foyer français ? D'après cette enquête des industriels de la croquette l'Europe du Sud et de l'Est arrive en tête et la France se cale dans la moyenne. Par contre on est au top sur le chat, les italiens sont passionnées par les oiseaux (domestiques ...) et les anglais par les poissons.
+
+```{r carte_europe,  echo=F, message=F, warning=F ,fig.height=12,fig.width=14, dpi=160,eval=T, include=T}
+
+
+bbox_zone <-
+  ned_pays_full %>%
+  filter(adm0_a3 %in% c("DNK", "GIB", "GRC","IRL","POL", "EST")) %>%
+  select(adm0_a3) %>%
+  rbind.data.frame(ned_etats_por %>% filter(adm1_code %in% "PRT-745") %>%
+                     rbind.data.frame(ned_etats_nor %>% filter(adm1_code %in% "NOR-925")) %>%
+                     select(adm0_a3)) %>%
+  st_buffer(50000) %>%
+  # st_set_crs(4326) %>%
+  # st_buffer(30000) %>%
+  identity()
+
+bbox_zonecrs <-
+  bbox_zone %>%
+  # st_transform(3035) %>%
+  st_bbox()
+
+
+
+ggplot() + 
+  geom_sf(data=ned_pays_full.s %>%
+            mutate(pays = toupper(name_en)) %>%
+            left_join(df_pays_europe.tr, by = "pays") %>%
+            filter(!is.na(nb)) %>%
+            mutate(ratio = (nb/population)*100) %>%
+            # filter(!adm0_a3 %in% "RUS") %>%
+            identity(),
+          aes(fill = ratio,
+              size = nb),
+          color = "grey70",
+          lwd = 0.5) +
+  geom_sf(data=ned_pays_full.s %>%
+            # st_transform(3035) %>%
+            # st_intersection(bbox_zone_crs %>%
+            #                   st_buffer(100000)) %>%
+            identity(),
+          color = "grey70",
+          lwd = 0.5,
+          fill = NA,
+          alpha = 0.5) +
+  geom_sf_label(data=ned_pays_full.s %>%
+                 mutate(pays = toupper(name_en)) %>%
+                 left_join(df_pays_europe.tr, by = "pays") %>%
+                 filter(!is.na(nb)) %>%
+                 mutate(ratio = (nb/population)) %>%
+                 # filter(!adm0_a3 %in% "RUS") %>%
+                 identity(),
+               aes(label = round(ratio*100,0),
+                   size = ratio),
+               fontface = "bold",
+               bg.color = "white",
+               label.padding = unit(0.1, "lines"),
+               label.size = NA,
+               label.r = unit(0.15, "lines"),
+               color = "black") +
+  scale_size_continuous(range = c(4,11),
+                        limits = c(0,26),
+                        guide = F,
+                        name = "Ratio") +
+scale_fill_gradientn(colours=c("#ffffd9","#edf8b1", "#c7e9b4","#7fcdbb", "#41b6c4","#1d91c0", "#225ea8","#253494", "#081d58",  "#000208"),
+                     na.value = "transparent",
+                     # breaks=c(0,0.1, 0.3, 0.5, 0.7,0.9),
+                     # labels=c("Minimum",0.5,"Maximum"),
+                     # limits=c(0.1,10),
+                     # labels = scales::percent_format(accuracy = 5L),
+                     name = "") +
+scale_x_continuous(name = "",expand=c(0,0), limits = c(bbox_zonecrs$xmin %>% as.vector(),bbox_zonecrs$xmax %>% as.vector())) +
+  scale_y_continuous(name = "",expand=c(0,0), limits = c(bbox_zonecrs$ymin %>% as.vector(),bbox_zonecrs$ymax %>% as.vector())) +
+  coord_sf(crs = 3035,
+           # xlim = c(bbox_zone_crs$xmin, bbox_zone_crs$xmax),
+           # ylim = c(bbox_zone_crs$ymin, bbox_zone_crs$ymax),
+           datum = NA) +
+mon_theme() +
+  facet_wrap(~indic, nrow = 2) +
+  labs(title = "Nombre d'animaux domestiques en Europe.",
+       subtitle = "Ratio pour 100 habitants",
+       caption = "Source : europeanpetfood.org, 2022.")
+
+```
+
+
+
+Mais les immatriculations des "carnivores domestiques" par l'I-Cad et les données qu'ils diffusent nous apprennent qu'on atteint près de 10 millions de chiens en France, soit 14 pour 100 humains. A côté de ça on n'aurait que 8 millions de chats recensés mais on se doute qu'il y en bien davantage à se balader dans nos contrées sans avoir été repéré par l'Insee animal.
+
+
+Logiquement la diagonale du vide se distingue pour sa passion canine quand l'Ile de France reste en retrait ; le Sud-Ouest est plutôt chat alors que l'Auvergne ne l'est franchement pas.
+
+
+```{r carte_chien_chat,  echo=F, message=F, warning=F ,fig.height=10,fig.width=14, eval=T, include=F}
+
+#| column: screen
+#| fig-width: 14
+
+# version hex
+fr_grid.hex.min <- comm_cog2022_commarr %>% 
+  filter(!substr(INSEE_COM,1,2) %in% "97") %>%
+  #st_make_grid(n = 90,square = FALSE) %>%
+  # st_make_grid(cellsize = c(10000,10000) ,square = F) %>%
+  st_make_grid(cellsize = c(15000,15000) ,square = T) %>%
+  identity()
+fr_grid.hex.min <- fr_grid.hex.min %>% st_sf() %>% mutate(id = row_number()) %>%
+  mutate(surface = st_area(.), surface = as.numeric(surface)/1000000)
+
+fr_grid.hex.min_stats.sf <- comm_cog2022_commarr %>%
+  filter(!substr(INSEE_COM,1,2) %in% "97") %>%
+  select(INSEE_COM, POPULATION) %>%
+  left_join(df_scc_parc_communes_ci2022.tr ,
+            by = c("INSEE_COM" = "code_insee")) %>%
+  # mutate(FREQ = replace_na(FREQ, 0)) %>%
+  mutate(
+    nb_2012_chat = replace_na(nb_2012_chat, 0),
+    nb_2022_chat = replace_na(nb_2022_chat, 0),
+    nb_2012_chien = replace_na(nb_2012_chien, 0),
+    nb_2022_chien = replace_na(nb_2022_chien, 0),
+    POPULATION = replace_na(POPULATION,0)
+  ) %>%
+  select(#nb, 
+    POPULATION,
+    nb_2012_chat,
+    nb_2022_chat,
+    nb_2012_chien,
+    nb_2022_chien
+  ) %>%
+  st_interpolate_aw(to = fr_grid.hex.min, extensive = TRUE) 
+
+fr_grid.hex.min_stats.sf <- fr_grid.hex.min_stats.sf  %>%
+    mutate(ratio_nb_2022_chat_POPULATION = (nb_2022_chat / POPULATION)*100)%>%
+  mutate(ratio_nb_2022_chien_POPULATION = (nb_2022_chien / POPULATION)*100)%>%
+  mutate(ratio_nb_2022_chat_chien = (nb_2022_chien / nb_2022_chat))%>%
+  mutate(evol_nb_2022_2012_chien = (nb_2022_chien - nb_2012_chien)/nb_2012_chien)
+
+FRMET <- comm_cog2022_commarr %>%
+  filter(!substr(INSEE_COM,1,2) %in% "97") %>%
+  summarise()
+
+fr_grid.hex.min_stats.frr <- st_intersection(fr_grid.hex.min_stats.sf,
+                                            FRMET)
+
+fr_grid.hex.min_stats.xy <- fr_grid.hex.min_stats.frr %>%
+  # filter(zone %in% "ok") %>%
+  st_centroid(.,of_largest_polygon = T) %>%
+  mutate(x_ctr = map_dbl(geometry, ~st_centroid(.x)[[1]]),
+         y_ctr = map_dbl(geometry, ~st_centroid(.x)[[2]]))
+
+## carto
+
+
+fr_grid.hex.min_stats.xy.dor <-
+  fr_grid.hex.min_stats.xy %>%
+  cartogram_dorling(. , 
+                    k = 0.08,
+                    m_weight = 0.5,
+                    itermax = 10,
+                    "nb_2022_chat")
+
+carte_chat <-
+ggplot() +
+    geom_sf(data = fr_grid.hex.min_stats.frr %>%
+               mutate(ratio_nb_2022_chien_POPULATION = case_when(ratio_nb_2022_chien_POPULATION >80 ~ 80, TRUE ~ ratio_nb_2022_chien_POPULATION)) %>%
+               identity(),
+             aes(
+                 fill = ratio_nb_2022_chat_POPULATION
+             ),
+             color = "white",
+             lwd = 0.02,
+             show.legend = TRUE) +
+  scale_fill_gradientn(
+    colors = c("white", "#ffffd9", "#edf8b1", "#c7e9b4","#7fcdbb","#41b6c4","#1d91c0","#225ea8","#253494","#081d58", "black"),
+    trans = "sqrt",
+    limits = c(0,80),
+    values = scales::rescale(c(1, 15, 25, 50)),
+    name = "Ratio pour 100 habitants"
+  ) +
+  coord_sf(crs = 2154, datum = NA) +
+  scale_x_continuous(name = "",
+                     expand=c(0.005,0.005)) +
+  scale_y_continuous(name = "", 
+                     expand=c(0.005,0.005)) +
+      mon_theme() +
+  theme(legend.direction = "horizontal",
+        legend.position = "bottom") +
+  labs(title = "Population des CHATS",
+       subtitle = "",
+       caption = "")
+
+
+
+
+fr_grid.hex.min_stats.xy.dor <-
+  fr_grid.hex.min_stats.xy %>%
+  cartogram_dorling(. , 
+                    k = 0.08,
+                    m_weight = 0.5,
+                    itermax = 10,
+                    "nb_2022_chien")
+
+carte_chien <-
+ggplot() +
+    geom_sf(data = fr_grid.hex.min_stats.frr %>%
+               mutate(ratio_nb_2022_chien_POPULATION = case_when(ratio_nb_2022_chien_POPULATION >80 ~ 80, TRUE ~ ratio_nb_2022_chien_POPULATION)) %>%
+               identity(),
+             aes(
+                 fill = ratio_nb_2022_chien_POPULATION
+             ),
+             color = "white",
+             lwd = 0.02,
+             show.legend = TRUE) +
+  scale_fill_gradientn(
+    colors = c("white", "#ffffd9", "#edf8b1", "#c7e9b4","#7fcdbb","#41b6c4","#1d91c0","#225ea8","#253494","#081d58", "black"),
+    trans = "sqrt",
+    limits = c(0,80),
+    guide = F,
+    values = scales::rescale(c(1, 15, 25, 50)),
+    name = ""
+  ) +
+  scale_size_continuous(
+    # trans = "sqrt", 
+    range = c(1.5,5.5),
+    labels=function(x) format(x, big.mark = ".", scientific = FALSE),
+    guide = F,
+    name = "") +
+  coord_sf(crs = 2154, datum = NA) +
+  scale_x_continuous(name = "",
+                     expand=c(0.005,0.005)) +
+  scale_y_continuous(name = "", 
+                     expand=c(0.005,0.005)) +
+      mon_theme() +
+  theme(legend.direction = "horizontal",
+        legend.position = "bottom") +
+  labs(title = "Population des CHIENS",
+       subtitle = "",
+       caption = "I-Cad, 2022.")
+
+
+(carte_chat + carte_chien) +
+  plot_layout(guides = "collect") &
+  theme(legend.position = "bottom",
+    legend.justification = "center")
+
+
+
+```
+
+
+
+
+
+```{r carte_chien_chat_dep,  echo=F, message=F, warning=F ,fig.height=10,fig.width=14, eval=T, include=T}
+
+#| column: screen
+#| fig-width: 14
+
+
+dep_pop_chiens_chats <- readxl::read_xlsx("./data/estimation-population-chiens-chats-furets-2025.xlsx", skip = 2) %>%
+  janitor::clean_names() %>%
+  mutate(departement = str_pad(departement, width = 2,side = "left", pad = "0")) %>%
+  left_join(comm_cog2022_commarr %>%
+              st_drop_geometry() %>%
+              mutate(departement = substr(INSEE_COM,1,2)) %>%
+              group_by(departement) %>%
+              summarise(pop = sum(POPULATION, na.rm = T)) %>%
+              ungroup() , by = "departement") %>%
+  mutate(ratio_nb_chat_POPULATION = (population_chat / pop)*100)%>%
+  mutate(ratio_nb_chien_POPULATION = (population_chien / pop)*100)%>%
+  mutate(ratio_nb_chat_chien = (population_chien / population_chat))%>%
+  filter(!is.na(pop)) %>%
+  identity()
+  
+geo_dep_full <- comm_cog2022_commarr %>%
+  mutate(departement = substr(INSEE_COM,1,2)) %>%
+  group_by(departement) %>%
+  summarise(pop = sum(POPULATION, na.rm = T)) %>%
+  ungroup() %>%
+  rmapshaper::ms_simplify(., keep = 0.05)
+
+geo_dep_full.xy <- geo_dep_full %>%
+  st_centroid(.,of_largest_polygon = T) %>%
+  mutate(x_ctr = map_dbl(geom, ~st_centroid(.x)[[1]]),
+         y_ctr = map_dbl(geom, ~st_centroid(.x)[[2]]))
+
+geo_dep_full.xy.dor <-
+  geo_dep_full.xy %>% select(-pop) %>%
+  left_join(dep_pop_chiens_chats, by = "departement") %>%
+  cartogram_dorling(. , 
+                    k = 0.8,
+                    m_weight = 0.5,
+                    itermax = 10,
+                    "population_chien")
+
+
+geo_dep_full.xy.dor <-
+  geo_dep_full.xy %>% select(-pop) %>%
+  left_join(dep_pop_chiens_chats, by = "departement") %>%
+  cartogram_dorling(. , 
+                    k = 0.8,
+                    m_weight = 0.5,
+                    itermax = 10,
+                    "population_chat")
+
+carte_chat <-
+ggplot() +
+    geom_sf(data = geo_dep_full,
+          fill = "grey93",
+          color = "grey") +
+  geom_point(data = geo_dep_full.xy.dor %>%
+               mutate(x_ctr = map_dbl(geom, ~st_centroid(.x)[[1]]),
+                      y_ctr = map_dbl(geom, ~st_centroid(.x)[[2]])) %>%
+               st_drop_geometry() %>%
+               as.data.frame()  %>%
+               identity(),
+             aes(x = x_ctr,
+                 y = y_ctr,
+                 size = population_chat,
+                 fill = ratio_nb_chat_POPULATION
+             ),
+             color = "grey",
+             lwd = 0.1,
+             shape = 22,
+             show.legend = TRUE) +
+    scale_fill_gradientn(
+    # colors  = rev(c("#023858", "#034e7b", "#3690c0","#a6bddb", "#f1eef6", "#fee5d9", "#fc9272", "#ef3b2c", "#99000d", "#67000d")),
+        colors  = c("#40004b", "#762a83", "#9970ab","#c2a5cf", "#e7d4e8", "#d9f0d3", "#a6dba0", "#5aae61", "#1b7837", "#00441b"),
+# palette = "BrBG",
+    breaks = seq(5,30,5),
+    limits = c(3,36),
+    # trans = "sqrt",
+    # values = scales::rescale(c(2, 8, 14.6, 20, 60)),
+    values = scales::rescale(c(3,8, 14.6,20, 36)),
+    name = "Ratio pour 100 habitants"
+  ) +
+  scale_size_continuous(
+    trans = "sqrt",
+    breaks = c(10000,100000,300000),
+    range = c(3.5,12),
+    labels=function(x) format(x, big.mark = " ", scientific = FALSE),
+    name = "Nombre de chiens/chats") +
+  coord_sf(crs = 2154, datum = NA) +
+  scale_x_continuous(name = "",
+                     expand=c(0.005,0.005)) +
+  scale_y_continuous(name = "", 
+                     expand=c(0.005,0.005)) +
+      mon_theme() +
+  theme(legend.direction = "horizontal",
+        legend.position = "bottom") +
+  labs(title = "Population des CHATS",
+       subtitle = "",
+       caption = "")
+
+
+
+geo_dep_full.xy.dor <-
+  geo_dep_full.xy %>% select(-pop) %>%
+  left_join(dep_pop_chiens_chats, by = "departement") %>%
+  cartogram_dorling(. , 
+                    k = 0.8,
+                    m_weight = 0.5,
+                    itermax = 10,
+                    "population_chien")
+
+carte_chien <-
+ggplot() +
+    geom_sf(data = geo_dep_full,
+          fill = "grey93",
+          color = "grey") +
+  geom_point(data = geo_dep_full.xy.dor %>%
+               mutate(x_ctr = map_dbl(geom, ~st_centroid(.x)[[1]]),
+                      y_ctr = map_dbl(geom, ~st_centroid(.x)[[2]])) %>%
+               st_drop_geometry() %>%
+               as.data.frame()  %>%
+               identity(),
+             aes(x = x_ctr,
+                 y = y_ctr,
+                 size = population_chien,
+                 fill = ratio_nb_chien_POPULATION
+             ),
+             color = "grey",
+             lwd = 0.1,
+             shape = 22,
+             show.legend = TRUE) +
+    scale_fill_gradientn(
+    # colors  = rev(c("#023858", "#034e7b", "#3690c0","#a6bddb", "#f1eef6", "#fee5d9", "#fc9272", "#ef3b2c", "#99000d", "#67000d")),
+          colors  = c("#40004b", "#762a83", "#9970ab","#c2a5cf", "#e7d4e8", "#d9f0d3", "#a6dba0", "#5aae61", "#1b7837", "#00441b"),
+    # palette = "BrBG",
+    breaks = seq(5,30,5),
+     guide = F,
+    limits = c(3,36),
+    # trans = "sqrt",
+    # values = scales::rescale(c(2, 8, 14.6, 20, 60)),
+    values = scales::rescale(c(3,8, 14.6,20, 36)),
+    name = "Ratio pour 100 habitants"
+  ) +
+  scale_size_continuous(
+        trans = "sqrt",
+    range = c(3.5,12),
+     guide = F,
+    labels=function(x) format(x, big.mark = " ", scientific = FALSE),
+    name = "Nombre de chiens") +
+  coord_sf(crs = 2154, datum = NA) +
+  scale_x_continuous(name = "",
+                     expand=c(0.005,0.005)) +
+  scale_y_continuous(name = "", 
+                     expand=c(0.005,0.005)) +
+      mon_theme() +
+  theme(legend.direction = "horizontal",
+        legend.position = "bottom") +
+  labs(title = "Population des chiens",
+       subtitle = "",
+       caption = "I-Cad, 2025.")
+
+
+
+
+(carte_chat + carte_chien) +
+  plot_layout(guides = "collect") &
+  theme(legend.position = "bottom",
+    legend.justification = "center")
+
+
+
+```
+
+
+
+Quand on pose la grille d'analyse de la densité de population un phénomène très clair se dégage : la popularité du chien baisse d'autant plus qu'on monte dans la hiérarchie urbaine. La logique est implacable, un chien sera d'autant plus à l'aise avec de l'espace à proximité. Par contre le ratio chat/humain est toujours le même qu'on soit à la campagne ou en ville.
+
+
+```{r gridinsee_chien_chat,  echo=F, message=F, warning=F ,fig.height=10,fig.width=14, eval=T, include=T}
+
+#| column: screen
+#| fig-width: 14
+
+
+cpt_parcanimSCC_GR <-
+  zonage_GR %>%
+  filter(!substr(CODGEO,1,2) %in% "97") %>%
+  select(CODGEO, LIBGEO, DENS, LIBDENS) %>%
+  left_join(comm_cog2022_commarr %>%
+              mutate(CODGEO = case_when(substr(INSEE_COM,1,3) %in% "132" ~ "13055",
+                                        substr(INSEE_COM,1,4) %in% "6938" ~ "69123",
+                                        substr(INSEE_COM,1,2) %in% "75" ~ "75056",
+                                        TRUE ~ INSEE_COM)) %>%
+              st_drop_geometry() %>%
+              group_by(CODGEO) %>%
+              summarise(POPULATION = sum(POPULATION, na.rm=T)) %>%
+              ungroup() %>%
+              select(CODGEO, POPULATION),
+            by = c("CODGEO" = "CODGEO")) %>%
+  left_join(df_scc_parc_communes_ci2022.tr %>%
+              mutate(CODGEO = case_when(substr(code_insee,1,3) %in% "132" ~ "13055",
+                                        substr(code_insee,1,4) %in% "6938" ~ "69123",
+                                        substr(code_insee,1,2) %in% "75" ~ "75056",
+                                        TRUE ~ code_insee)) %>%
+              group_by(CODGEO) %>%
+              summarise(nb_2012_chat = sum(nb_2012_chat, na.rm=T),
+                        nb_2022_chat = sum(nb_2022_chat, na.rm=T),
+                        nb_2012_chien = sum(nb_2012_chien, na.rm=T),
+                        nb_2022_chien = sum(nb_2022_chien, na.rm=T)) %>%
+              # summarise(nb = n()) %>%
+              ungroup() %>%
+              select(CODGEO, nb_2012_chat, nb_2022_chat, nb_2012_chien, nb_2022_chien),
+            by = c("CODGEO" = "CODGEO") ) %>%
+  mutate(nb_2012_chat = replace_na(nb_2012_chat,0),
+         nb_2022_chat = replace_na(nb_2022_chat,0),
+         nb_2012_chien = replace_na(nb_2012_chien,0),
+         nb_2022_chien = replace_na(nb_2022_chien,0)) %>%
+  group_by(DENS, LIBDENS) %>%
+  summarise(nb_2012_chat = sum(nb_2012_chat, na.rm=T),
+            nb_2022_chat = sum(nb_2022_chat, na.rm=T),
+            nb_2012_chien = sum(nb_2012_chien, na.rm=T),
+            nb_2022_chien = sum(nb_2022_chien, na.rm=T),
+            POPULATION = sum(POPULATION, na.rm=T)) %>%
+  mutate(ratio_2012_chat = (nb_2012_chat /POPULATION)*100)%>%
+  mutate(ratio_2022_chat = (nb_2022_chat /POPULATION)*100)%>%
+  mutate(ratio_2012_chien = (nb_2012_chien /POPULATION)*100)%>%
+  mutate(ratio_2022_chien = (nb_2022_chien /POPULATION)*100)
+
+
+
+# carte
+carte_UU <-
+ggplot() +
+  geom_sf(data = comm_cog2022_commarr %>%
+                  rmapshaper::ms_simplify(., keep = 0.1) %>%
+                  mutate(CODGEO = case_when(substr(INSEE_COM,1,3) %in% "132" ~ "13055",
+                                            substr(INSEE_COM,1,4) %in% "6938" ~ "69123",
+                                            substr(INSEE_COM,1,2) %in% "75" ~ "75056",
+                                            TRUE ~ INSEE_COM)) %>%
+                  # st_drop_geometry() %>%
+                  group_by(CODGEO) %>%
+                  summarise(POPULATION = sum(POPULATION, na.rm=T)) %>%
+                  ungroup() %>%
+                  left_join(zonage_GR, by = c("CODGEO" = "CODGEO")) %>%
+            mutate(LBIDENS = case_when(is.na(DENS) ~ "Rural à habitat dispersé", TRUE ~ LIBDENS)) %>%
+              mutate(LIBDENS = factor(LIBDENS, levels = rev(c("Grands centres urbains",
+                                                              "Centres urbains intermédiaires",
+                                                              "Petites villes",
+                                                              "Ceintures urbaines",
+                                                              "Bourgs ruraux",
+                                                              "Rural à habitat dispersé",
+                                                              "Rural à habitat très dispersé")))) %>%
+            filter(!is.na(LIBDENS)) %>%
+              identity(),
+            aes(
+                fill = LIBDENS),
+            lwd = 0.05) +
+
+  scale_fill_manual(values = rev(c("#CC0000", "#db874a", "#F1C232", "#fb9a99", "#b2df8a", "#33a02c", "#003d00")),
+                    guide = F,
+                     name = "Type de territoire") +
+
+  mon_theme() +
+  coord_sf(datum = NA) +
+  labs(title = "Typologie de territoires",
+       subtitle = "selon la grille de densité",
+       caption = "") 
+
+
+stat_UU <-
+ggplot() +
+  geom_text(data = cpt_parcanimSCC_GR %>%
+              mutate(LIBDENS = factor(LIBDENS, levels = rev(c("Grands centres urbains",
+                                                              "Centres urbains intermédiaires",
+                                                              "Petites villes",
+                                                              "Ceintures urbaines",
+                                                              "Bourgs ruraux",
+                                                              "Rural à habitat dispersé",
+                                                              "Rural à habitat très dispersé")))) %>%
+              as.data.frame(),
+            aes(x = ratio_2022_chat,
+                y = ratio_2022_chien,
+                color = LIBDENS,
+                label = LIBDENS),
+            fontface = "bold",
+            size = 5,
+            linewidth = 0.4) +
+
+  scale_color_manual(values = rev(c("#CC0000", "#db874a", "#F1C232", "#fb9a99", "#b2df8a", "#33a02c", "#003d00")),
+                     guide = F,
+                     name = "Type de territoire") +
+  scale_x_continuous(expand = c(0,0),
+                     limits = c(0,35),
+                     name = "Ratio chats pour 100 habitants") +
+  scale_y_continuous(expand = c(0,0),
+                     limits = c(0,35),
+                     name = "Ratio chiens pour 100 habitants") +
+  mon_theme() +
+  theme(axis.title.x = element_text(size = 12),
+        axis.title.y = element_text(size = 12),
+        axis.text.x = element_text(size = 10, angle = 0),
+        axis.text.y = element_text(size = 10)) +
+  labs(title = "Nombre de chiens et chats pour 100 habitants",
+       subtitle = "selon la grille de densité Insee.",
+       caption = "Source : Insee, I-cad, 2022.") 
+
+
+(carte_UU + stat_UU) +
+  plot_layout(guides = "collect") &
+  theme(legend.position = "bottom",
+    legend.justification = "center")
+
+
+
+```
+
+
+
+Et si on croise densité de chiens et densité de chats ? Les grandes villes et métropoles sont relativement peu équipées (en gris), les zones littorales sont plutôt chat, les zones rurales franchement chien, et on peut repérer la tempête parfaite chien+chat dans quelques régions en retrait du littoral méditerranéen , dans le Bourbonnais, le Maconnais, le Médoc etc...
+
+
+```{r carr_chien_chat,  echo=F, message=F, warning=F ,fig.height=10,fig.width=14, eval=T, include=T}
+
+#| column: screen
+#| fig-width: 14
+
+
+
+# version hex
+fr_grid.hex.min <- comm_cog2022_commarr %>% 
+  filter(!substr(INSEE_COM,1,2) %in% "97") %>%
+  #st_make_grid(n = 90,square = FALSE) %>%
+  # st_make_grid(cellsize = c(10000,10000) ,square = F) %>%
+  st_make_grid(cellsize = c(15000,15000) ,square = T) %>%
+  identity()
+fr_grid.hex.min <- fr_grid.hex.min %>% st_sf() %>% mutate(id = row_number()) %>%
+  mutate(surface = st_area(.), surface = as.numeric(surface)/1000000)
+
+fr_grid.hex.min_stats.sf <- comm_cog2022_commarr %>%
+  filter(!substr(INSEE_COM,1,2) %in% "97") %>%
+  select(INSEE_COM, POPULATION) %>%
+  left_join(df_scc_parc_communes_ci2022.tr ,
+            by = c("INSEE_COM" = "code_insee")) %>%
+  # mutate(FREQ = replace_na(FREQ, 0)) %>%
+  mutate(
+    nb_2012_chat = replace_na(nb_2012_chat, 0),
+    nb_2022_chat = replace_na(nb_2022_chat, 0),
+    nb_2012_chien = replace_na(nb_2012_chien, 0),
+    nb_2022_chien = replace_na(nb_2022_chien, 0),
+    POPULATION = replace_na(POPULATION,0)
+  ) %>%
+  select(#nb, 
+    POPULATION,
+    nb_2012_chat,
+    nb_2022_chat,
+    nb_2012_chien,
+    nb_2022_chien
+  ) %>%
+  st_interpolate_aw(to = fr_grid.hex.min, extensive = TRUE) 
+
+fr_grid.hex.min_stats.sf <- fr_grid.hex.min_stats.sf  %>%
+    mutate(ratio_nb_2022_chat_POPULATION = (nb_2022_chat / POPULATION)*100)%>%
+  mutate(ratio_nb_2022_chien_POPULATION = (nb_2022_chien / POPULATION)*100)%>%
+  mutate(ratio_nb_2022_chat_chien = (nb_2022_chien / nb_2022_chat))%>%
+  mutate(evol_nb_2022_2012_chien = (nb_2022_chien - nb_2012_chien)/nb_2012_chien)
+
+FRMET <- comm_cog2022_commarr %>%
+  filter(!substr(INSEE_COM,1,2) %in% "97") %>%
+  summarise()
+
+fr_grid.hex.min_stats.frr <- st_intersection(fr_grid.hex.min_stats.sf,
+                                            FRMET)
+
+fr_grid.hex.min_stats.xy <- fr_grid.hex.min_stats.frr %>%
+  # filter(zone %in% "ok") %>%
+  st_centroid(.,of_largest_polygon = T) %>%
+  mutate(x_ctr = map_dbl(geometry, ~st_centroid(.x)[[1]]),
+         y_ctr = map_dbl(geometry, ~st_centroid(.x)[[2]]))
+
+## carto
+
+
+fr_grid.hex.min_stats.xy.dor <-
+  fr_grid.hex.min_stats.xy %>%
+  cartogram_dorling(. , 
+                    k = 0.08,
+                    m_weight = 0.5,
+                    itermax = 10,
+                    "nb_2022_chien")
+
+library(biscale)
+library(cowplot)
+
+data_croiz_chien_chat <-
+  bi_class(
+    fr_grid.hex.min_stats.xy.dor %>%
+      mutate(ratio_nb_2022_chien_POPULATION = case_when(ratio_nb_2022_chien_POPULATION >80 ~ 80, TRUE ~ ratio_nb_2022_chien_POPULATION)) %>%
+      filter(!is.na(ratio_nb_2022_chien_POPULATION)),
+    x = ratio_nb_2022_chien_POPULATION,
+    y = ratio_nb_2022_chat_POPULATION,
+    style = "jenks",
+    dim = 3)
+
+map <- ggplot() +
+  geom_point(data = data_croiz_chien_chat %>%
+               
+               mutate(x_ctr = map_dbl(geometry, ~st_centroid(.x)[[1]]),
+                      y_ctr = map_dbl(geometry, ~st_centroid(.x)[[2]])) %>%
+               st_drop_geometry() %>%
+               as.data.frame()  %>%
+               identity(),
+             aes(x = x_ctr,
+                 y = y_ctr,
+                 size = nb_2022_chien,
+                 fill = bi_class
+             ),
+             color = "white",
+             lwd = 0.1,
+             shape = 22,
+             show.legend = F) +
+  bi_scale_fill(pal = "DkBlue2",
+                dim = 3,
+                flip_axes = T) +
+  geom_sf(data = geo_dep_full %>%
+            identity(), 
+          fill=NA, 
+          color = "black", 
+          size = 0.17 ) +
+  scale_size_continuous(#trans = "sqrt", 
+    range = c(2.5,10.5),
+    name = "Nombre de chiens") +
+  coord_sf(crs = 2154, datum = NA) +
+  scale_x_continuous(name = "",
+                     expand=c(0.005,0.005)) +
+  scale_y_continuous(name = "", 
+                     expand=c(0.005,0.005)) +
+  coord_sf(datum = NA) +
+  mon_theme() +
+  theme(legend.position = "right",
+        legend.direction = "vertical") +
+  labs(title = "Population de chiens et de chats pour 100 habitants",
+       subtitle = "par carreau de 15 km de côté",
+       caption = "Source : Insee, I-cad, 2022.") 
+
+
+legend <- bi_legend(pal = "DkBlue2",
+                    dim = 3,
+                    flip_axes = T,
+                    xlab = "Nombre de chiens / 100 habs",
+                    ylab = "Nombre de chats / 100 habs",
+                    size = 8)
+
+finalPlot <- ggdraw() +
+  draw_plot(map, 0, 0, 1, 1) +
+  draw_plot(legend, 0.045, .805, 0.2, 0.2)
+
+finalPlot
+
+
+
+```
+
+
+
+Et si on compare les grandes agglomérations ? Le Nord-Pas de Calais se classe souvent dans le top avec Béthune, Saint-Omer, Calais, Valenciennes, Maubeuge mais c'est Bergerac qui décroche la timbable de la ville du chien. 
+Les métropoles, souvent dotées de revenus moyens plus élevés, se trouvent dans le bas du classement.
+
+
+```{r uu_chien_chat,  echo=F, message=F, warning=F ,fig.height=10,fig.width=14, eval=T, include=T}
+
+#| column: screen
+#| fig-width: 14
+
+
+
+stats_UU <-
+  zonage_UU %>%
+  left_join(df_scc_parc_communes_ci2022.tr %>%
+              mutate(code_insee = case_when(substr(code_insee,1,2) %in% "75" ~ "75056",
+                                            substr(code_insee,1,3) %in% "132" ~ "13055",
+                                            substr(code_insee,1,4) %in% "6938" ~ "69123",
+                                            TRUE ~ code_insee)) %>%
+              group_by(code_insee ) %>%
+              summarise(nb_2022_chien = sum(nb_2022_chien, na.rm = T),
+                        nb_2022_chat = sum(nb_2022_chat, na.rm = T)) %>%
+              ungroup(), by = c("CODGEO"= "code_insee")) %>%
+  left_join(comm_cog2022_commarr %>% st_drop_geometry() %>%
+              mutate(INSEE_COM = case_when(substr(INSEE_COM,1,2) %in% "75" ~ "75056",
+                                            substr(INSEE_COM,1,3) %in% "132" ~ "13055",
+                                            substr(INSEE_COM,1,4) %in% "6938" ~ "69123",
+                                            TRUE ~ INSEE_COM)) %>%
+              group_by(INSEE_COM ) %>%
+              summarise(POPULATION = sum(POPULATION, na.rm = T)) %>%
+              ungroup(), by = c("CODGEO" = "INSEE_COM")) %>%
+  group_by(UU2020, LIBUU2020) %>%
+  summarise(POPULATION = sum(POPULATION, na.rm = T),
+            nb_2022_chien = sum(nb_2022_chien, na.rm = T),
+            nb_2022_chat = sum(nb_2022_chat, na.rm = T)) %>%
+  ungroup() %>%
+  mutate(ratio_2022_chien = (nb_2022_chien/POPULATION) * 100) %>%
+  mutate(ratio_2022_chat = (nb_2022_chat/POPULATION) * 100) %>%
+  mutate(ratio_2022_chien_chat = (nb_2022_chien/nb_2022_chat) * 100) %>%
+  left_join(data_filo_uu, by = c("UU2020" = "CODGEO")) %>%
+  identity()
+
+
+
+library(ggrepel)
+
+
+ggplot() +
+  geom_text_repel(data=stats_UU  %>%
+                    mutate(LIBUU2020 = gsub("\\s*\\([^)]+\\)", "", LIBUU2020)) %>%
+                    filter(!substr(UU2020,3,5) %in% "000") %>%
+                    mutate(ratio_2022_chat = case_when(ratio_2022_chat > 20 ~ 20, TRUE ~ ratio_2022_chat)) %>%
+                    filter(POPULATION > 53000),
+                  aes(x=ratio_2022_chat,
+                      y = ratio_2022_chien,
+                      size = nb_2022_chien,
+                      color = rev_med,
+                      label = LIBUU2020),
+                  # color = "grey60",
+                  stroke = 0.2,
+                  force = 0.3,        
+                  force_pull = 5,     
+                  box.padding = 0.1,  
+                  point.padding = 0 ,
+                  fontface = "bold",
+                  segment.color = NA,
+                  max.overlaps = 100,
+                  # force_pull  = 10,
+                  fontface = "bold",
+                  shape = 21,
+                  show.legend = TRUE) +
+  scale_color_gradientn(
+    colors  = rev(c("#023858", "#034e7b", "#3690c0","#a6bddb", "grey" , "#fc9272", "#ef3b2c", "#99000d", "#67000d")),
+    
+    limits = c(15000,31000),
+    rescaler = ~ rescale_mid(.x, mid = 21000),
+    name = "Revenu médian"
+  ) +
+  scale_size_continuous(
+    # trans = "sqrt",
+    name ="Nombre de chiens",
+    labels=function(x) format(x, big.mark = " ", scientific = FALSE),
+    # breaks = c(2,5,10,50),
+    # limits = c(0,39014910),
+    # labels = function(x) format(x, big.mark = " ",scientific = FALSE),
+    range = c(3.5,9.5)) +
+  scale_x_continuous(#expand = c(0,0), 
+    limits = c(3,21),
+    breaks = seq(5,20,5),
+    name = "Nombre de chats pour 100 habitants") +
+  scale_y_continuous(#expand = c(0,0),
+    limits = c(0.02,23),
+    breaks = seq(5,20,5),
+    name = "Nombre de chiens pour 100 habitants") +
+  mon_theme() +
+    theme(axis.title.x = element_text(size = 14),
+        axis.title.y = element_text(size = 14),
+        axis.text.x = element_text(size = 12, angle = 0),
+        axis.text.y = element_text(size = 12)) +
+  labs(title = "Population de chiens, de chats et revenus par agglomération",
+       subtitle = "par unité urbaine de plus de 50 000 habitants ",
+       caption = "Source : Insee, I-cad, 2022.") 
+
+
+```
+
+
+
+
+Venons maintenant à la grande variété de nos canidés : en croisant le parc par race et les caractéristiques de celles-ci on peut construire des des indicateurs synthétiques de taille moyenne du parc ou encore de leur coût.
+
+50 cm de haut pour les chiens de Lozère contre 36 cm pour les toutous parisiens, nécessité fait loi et on évitera en effet les grands chiens dans les petits appartements. Dans le Nord-Est et en Ile de France on hésite pas à débourser des sommes rondelettes pour son cabot.
+
+
+
+```{r carte_taille_dep,  echo=F, message=F, warning=F ,fig.height=10,fig.width=14, eval=T, include=T}
+
+#| column: screen
+#| fig-width: 14
+
+cpt_scc_parc_dep_race.stats_hund.stats <-
+  cpt_scc_parc_dep_race.stats_hundexp %>%
+  left_join(icad_CC_REF, by = c("race" = "nom_s")) %>%
+  filter(race_ok_hund %in% "ok") %>%
+  group_by(departement) %>%
+  summarise(poids_kg = weighted.mean(poids_kg, population, na.rm = TRUE),
+            taille_cm = weighted.mean(taille_cm, population, na.rm = TRUE),
+            cout_acquisition_prix_e = weighted.mean(cout_acquisition_prix_e, population, na.rm = TRUE),
+            esperance_an = weighted.mean(esperance_an, population, na.rm = TRUE))
+# 
+# cpt_scc_parc_dep_race.stats_hundexp %>%
+#   left_join(icad_CC_REF, by = c("race" = "nom_s")) %>%
+#   filter(race_ok_hund %in% "ok") %>%
+#   summarise(poids_kg = weighted.mean(poids_kg, population, na.rm = TRUE),
+#             taille_cm = weighted.mean(taille_cm, population, na.rm = TRUE),
+#             cout_acquisition_prix_e = weighted.mean(cout_acquisition_prix_e, population, na.rm = TRUE),
+#             esperance_an = weighted.mean(esperance_an, population, na.rm = TRUE))
+
+
+## carto
+
+carte_taille <-
+ggplot() +
+  geom_sf(data = GEO_DEP_zoomIDF.s %>%
+            left_join(cpt_scc_parc_dep_race.stats_hund.stats %>%
+                        identity(),
+                      by = c("INSEE_DEP" = "departement")) %>%
+            identity(),
+          aes(fill = taille_cm),
+          # fill = NA,
+          size = 0.1,
+          color = "grey") +
+  geom_shadowtext(
+    data=GEO_DEP_zoomIDF.s %>%
+      left_join(cpt_scc_parc_dep_race.stats_hund.stats %>%
+                  identity(),
+                by = c("INSEE_DEP" = "departement")) %>%
+      identity(),
+    aes(
+      label = round(taille_cm,0), 
+      geometry = geom               
+    ),
+    stat = "sf_coordinates",            
+    color = "black",                   
+    bg.colour = "white",               
+    bg.r = 0.15  ,
+    size = 3.5                      
+  ) +
+   scale_fill_gradientn(
+    colors  = c("#023858", "#034e7b", "#3690c0","#a6bddb", "#f1eef6", "#fee5d9", "#fc9272", "#ef3b2c", "#99000d", "#67000d"),
+    # palette = "BrBG",
+    breaks = c(35,40,45,50),
+    limits = c(35,50),
+    rescaler = ~ rescale_mid(.x, mid = 44) ,
+    name = "Taille (en cm)"
+  ) +
+  scale_size_continuous(#trans = "sqrt", 
+    range = c(2.05,12.5),
+    name = "Nombre d'éleveurs") +
+  coord_sf(crs = 2154, datum = NA) +
+  scale_x_continuous(name = "",
+                     expand=c(0.005,0.005)) +
+  scale_y_continuous(name = "", 
+                     expand=c(0.005,0.005)) +
+    mon_theme() +
+  theme(legend.direction = "horizontal",
+        legend.position = "bottom") +
+  labs(title = "Taille moyenne des chiens",
+       subtitle = "moyenne pondérée selon la population race assimilée",
+       caption = "")
+
+
+
+carte_prix <-
+ggplot() +
+  geom_sf(data = GEO_DEP_zoomIDF.s %>%
+            left_join(cpt_scc_parc_dep_race.stats_hund.stats %>%
+                        identity(),
+
+                      by = c("INSEE_DEP" = "departement")) %>%
+            identity(),
+          aes(fill = cout_acquisition_prix_e),
+          # fill = NA,
+          size = 0.1,
+          color = "grey") +
+  # geom_shadowtext(
+  #   data=GEO_DEP_zoomIDF.s %>%
+  #     left_join(cpt_scc_parc_dep_race.stats_hund.stats %>%
+  #                 identity(),
+  #               by = c("INSEE_DEP" = "departement")) %>%
+  #     identity(),
+  #   aes(
+  #     label = round(cout_acquisition_prix_e,0), 
+  #     geometry = geom             
+  #   ),
+  #   stat = "sf_coordinates",            
+  #   color = "black",                    
+  #   bg.colour = "white",                
+  #   bg.r = 0.15  ,
+  #   size = 3.5                       
+  # ) +
+   scale_fill_gradientn(
+    colors  = c("#00441b", "#238b45", "#66c2a4","#ccece6", "#f7fcfd", "#fcfbfd", "#dadaeb", "#9e9ac8", "#6a51a3", "#3f007d"),
+    # palette = "BrBG",
+    breaks = c(900,1000,1100,1200),
+    limits = c(900,1200),
+    rescaler = ~ rescale_mid(.x, mid = 1037) ,
+    name = "Coût (en €)"
+  ) +
+  scale_size_continuous(#trans = "sqrt", 
+    range = c(2.05,12.5),
+    name = "Nombre d'éleveurs") +
+  coord_sf(crs = 2154, datum = NA) +
+  scale_x_continuous(name = "",
+                     expand=c(0.005,0.005)) +
+  scale_y_continuous(name = "", 
+                     expand=c(0.005,0.005)) +
+    mon_theme() +
+  theme(legend.direction = "horizontal",
+        legend.position = "bottom") +
+  labs(title = "Coût d'acquisition moyen des chiens",
+       subtitle = "moyenne pondérée selon la population race assimilée",
+       caption = "Icad, 2023.")
+
+
+(carte_taille + carte_prix) +
+  plot_layout(guides = "collect") &
+  theme(legend.position = "bottom",
+    legend.justification = "center")
+
+
+
+```
+
+
+Les jeux de données sont en ligne [ici](https://github.com/mtmx/toutoustats).
+
+*Disclaimer : chaque source utilisant sa propre nomenclature de races, la correspondance entre elles est souvent ardue parfois impossible. On peut donc trouver dans ce qui suit et dans les jeux de données mis à disposition ici à la fois des données manquantes et des données erronnées...*
+
+Pour visualiser l'évolution de la popularité de chaque race et sa répartition géographique, ça se passe [là](https://mtmx.github.io/toutoustats/index.html).
+
+#### Le palmarès des races
+<br>
+Toujours champion le Labrador ! Dans la catégorie poids plume le Chihuahua a détroné le Yorkshire et le Caniche a plongé.
+
+
+```{r evol_race,  echo=F, message=F, warning=F ,fig.height=19, fig.width=10 ,dpi=260,eval=T, include=T}
+
+
+cpt_scc_fr_evol <-
+cpt_scc_parc_dep_race.stats_hundexp %>%
+  group_by(race) %>%
+  summarise(population_2023 = sum(population, na.rm = T)) %>%
+  ungroup() %>%
+  arrange(desc(population_2023)) %>%
+  mutate(rang_2023= row_number() )  %>%
+  left_join(cpt_scc_parc_dep_race.stats_hundexp.2012 %>%
+              group_by(race) %>%
+              summarise(population_2012 = sum(population, na.rm = T)) %>%
+              ungroup() %>%
+              arrange(desc(population_2012)) %>%
+              mutate(rang_2012= row_number() ), by = "race") %>%
+  mutate(diff_rang = -(rang_2023 - rang_2012))
+
+
+
+
+ggplot() +
+  geom_segment(data=cpt_scc_fr_evol %>%
+                 filter(rang_2012 <= 40|rang_2023 <= 40) %>%
+                 identity(),
+               aes(y = rang_2012,
+                   yend= rang_2023,
+                   x=1,
+                   xend=2,
+                   group  = race,
+                   color = diff_rang)) +
+  geom_text(data=cpt_scc_fr_evol %>%
+              filter(rang_2012 <= 40|rang_2023 <= 40) %>%
+              identity(),
+            aes(y = rang_2023,
+                x=2.1,
+                # color = diff_rang,
+                label = race),
+            hjust = 0,
+            color = "grey30",
+            fontface = "bold",
+            size = 3.9) +
+  # image
+  geom_image(data=cpt_scc_fr_evol %>%
+               filter(rang_2012 <= 40|rang_2023 <= 40) %>%
+               left_join(icad_CC_REF %>% select(nom_s, image_loc), by = c("race"= "nom_s")) %>%
+               identity(),
+             aes(y = rang_2023,
+                 x=2.065,
+                 # color = diff_rang,
+                 image = image_loc),
+             hjust = 0,
+             # color = "grey",
+             # fontface = "bold",
+             size = 0.0185) +
+  geom_text(data=cpt_scc_fr_evol %>%
+              filter(rang_2012 <= 40|rang_2023 <= 40) %>%
+              identity(),
+            aes(y = rang_2023,
+                x=2.01,
+                label = rang_2023,
+                color = diff_rang),
+            hjust = 0,
+            size = 3.9) +
+  geom_text(data=cpt_scc_fr_evol %>%
+              filter(rang_2012 <= 40|rang_2023 <= 40) %>%
+              identity(),
+            aes(y = rang_2012,
+                x=0.97,
+                label = rang_2012,
+                color = diff_rang),
+            hjust = 0,
+            
+            size = 3.8) +
+  scale_color_gradientn(
+    colors  = rev(c("#00441b", "#238b45", "#66c2a4","#ccece6","grey",  "#fc9272", "#ef3b2c", "#99000d", "#67000d")),
+    limits = c(-50,50),
+    rescaler = ~ rescale_mid(.x, mid = 0),
+    name = "Evolution du rang"
+  ) +
+  mon_theme() +
+  theme(legend.position = c(0.5,0.1),
+        panel.grid.minor = element_blank(),
+        panel.grid.major = element_blank(),
+        aspect.ratio = NULL,
+        axis.text.x =  element_text(angle = 0, size = 12, color = "black")) +
+  scale_x_continuous(name = "",
+                     limits = c(0.9,2.25),
+                     position = "top",
+                     labels = c("2012", "2023"),
+                     expand=c(0.005,0.305),
+                     breaks = c(1,2)) +
+  scale_y_continuous(name = "Rang", 
+                     # labels = percent_format(),
+                     breaks = c(1,5,10,20,50),
+                     expand=c(0.005,0.005),
+                     trans = "reverse") +
+  labs(title = "Comparaison de la population par race assimiliée entre 2012 et 2023",
+       subtitle = "",
+       caption = "Icad,SCC, 2024.")
+
+
+
+
+
+```
+
+
+
+Le Border Collie s'est fait une place de choix dans une grande moitié Sud du pays à l'exception des zones denses du littoral méditerranéen où le Chihuahua règne en maître. Le Labrador n'a pas perdu sa place de chouchou des familles dans un grand quart Nord-Ouest du pays.
+
+
+```{r carte_evol_race_dep,  echo=F, message=F, warning=F ,fig.height=6,fig.width=8, dpi=160,eval=T, include=T}
+
+cpt_scc_parc_dep_race.max <-
+  cpt_scc_parc_dep_race.stats_hundexp.2012 %>%
+arrange(desc(population)) %>%
+  group_by(departement) %>%
+  filter(row_number()==1) %>%
+  ungroup() %>%
+  mutate(annee = 2012) %>%
+  rbind.data.frame(  cpt_scc_parc_dep_race.stats_hundexp %>%
+                       arrange(desc(population)) %>%
+                       group_by(departement) %>%
+                       filter(row_number()==1) %>%
+                       ungroup() %>%
+                       mutate(annee = 2023) ) %>%
+  left_join(icad_CC_REF %>% select(nom_s, image_loc), by = c("race"= "nom_s"))
+
+## carto
+
+echelle_commune <-   
+  scale_fill_manual(
+    values = c(
+    "Yorkshire terrier" = "#8dd3c7",
+    "Retriever du labrador"  = "#ffffb3",
+    "Setter anglais"  = "#bebada",
+    "Epagneul breton" = "#fdb462",
+    "Chihuahua" = "#ccebc5",
+    "Border collie" = "#80b1d3",
+    "Terrier jack russell" = "#b3de69",
+    "Berger australien" = "#fb8072",
+    "Berger allemand" = "#d9d9d9"
+  ),
+    limits = c("Berger allemand" , "Berger australien",
+               "Retriever du labrador","Setter anglais",
+               "Epagneul breton","Border collie",
+               "Terrier jack russell","Yorkshire terrier",
+               "Chihuahua"), # Garantit le même ordre et les mêmes classes
+  drop = FALSE,                            # Garde toutes les classes même si absentes d'une carte
+  na.value = "grey90"    ,
+  name = "Races") 
+
+ggplot() +
+  geom_sf(data = GEO_DEP_zoomIDF.s %>%
+            left_join(cpt_scc_parc_dep_race.max %>%
+                        # filter(annee == 2012) %>%
+                        identity(),
+                      by = c("INSEE_DEP" = "departement")) %>%
+            identity(),
+          aes(fill = race),
+          size = 0.1,
+          color = "grey") +
+  geom_image(data = GEO_DEP_zoomIDF.s %>%
+               st_centroid(., of_largest_polygon = T) %>%
+               cbind(st_coordinates(.)) %>%
+               rename(x_ctr = X, y_ctr = Y) %>%
+               st_drop_geometry() %>%
+               left_join(cpt_scc_parc_dep_race.max %>%
+                           # filter(annee == 2012) %>%
+                           identity(),
+                         by = c("INSEE_DEP" = "departement")) %>%
+               # mutate(race_animal = str_replace(race_animal, " ", "\n")) %>%
+               identity(),
+             aes(image = image_loc,
+                 x= x_ctr,
+                 y = y_ctr),
+             # fill = NA,
+             # fontface = "bold",
+             size = 0.05) +
+echelle_commune +
+  # scale_fill_gradientn(colours = c("cyan", "black", "red"),
+  #                      values = scales::rescale(c(-0.5, -0.05, 0, 0.05, 0.5))) +
+  scale_size_continuous(#trans = "sqrt", 
+    range = c(2.05,12.5),
+    name = "Nombre d'éleveurs") +
+  coord_sf(crs = 2154, datum = NA) +
+  scale_x_continuous(name = "",
+                     expand=c(0.005,0.005)) +
+  scale_y_continuous(name = "", 
+                     expand=c(0.005,0.005)) +
+ mon_theme() +
+  theme(    strip.text = element_text(hjust = 0.5, face = "bold", size = 12),
+            legend.position = "bottom",
+    legend.justification = "center",
+    legend.direction = "horizontal") +
+    facet_wrap(~annee) +
+
+  labs(title = "Race la plus fréquente en ...",
+       caption = "I-cad, 2023")
+
+
+
+
+
+
+```
+
+
+
+
+#### Les races populaires par departement
+<br>
+La popularité des différentes races est très variable selon les caractéristiques démographiques des maîtres ou les appétences culturelles. L'adoption des nouvelles tendances peut également aller plus ou moins vite : où est en votre département, quelles races plaisent ou déplaisent ?
+
+Sur ce graphique on verra apparaître en haut à droite les chiens nombreux et plus populaires qu'en France, les block-busters du coin.
+Et en bas à droite les chiens qui bénéficient localement d'une belle côte sans être pour autant très nombreux : les hipsters locaux.
+
+Et vice-versa à gauche et en rouge.
+
+```{=html}
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="js/surrep.js"></script>
+
+<div class="surrep"
+     data-csv="data/surrep_race_dep.csv"
+     data-geo="data/deps.geojson"
+     data-default="75"></div>
+```
+
+
+Le cursinu va-t-il se démocratiser au-delà de la Corse ?
+Après Paris Lyon et Nice le Shiba va-t-il conquérir la France ?
+Pourquoi les bretons sont encore à fond sur le Lhassa Apso ?
+Il est où le cucul elle est où la têtête ?
+Tellement de questions si peu de réponses.
+

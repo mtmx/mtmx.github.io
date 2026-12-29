@@ -1,0 +1,161 @@
+nom_s,chien_affectueux_et_sociable,chien_energique_et_facile_a_eduquer,chien_salissant,chien_difficile,esperance_an,cout_acquisition_prix_e,cout_entretien_prix_e,cout_total,score_cout,score_akc,score_tot
+Affenpinscher,14,12,7,8,13,1025,13,2585,1,11,23
+Airedale terrier,12,12,5,11,11,900,41,5820,3,8,16
+Akita,6,10,9,11,13,1500,50.5,7560,4,-4,5
+Akita americain,9,13,7,10,10,1725,68,9885,5,5,10
+Azawakh,10,11,5,7,11,1500,41,6420,3,9,17
+Basenji,12,13,4,7,14,1025,28.5,4445,2,14,26
+Basset fauve de bretagne,18,13,5,5,14,650,34,4730,2,21,33
+Basset hound,16,11,9,10,11,1075,41,5995,3,8,16
+Basset suedois,19,17,6,8,13,1025,50.5,7085,4,22,31
+Beagle,16,15,6,8,13,1025,21.5,3605,2,17,28
+Beagle-harrier,16,15,6,8,11,1025,34,5105,3,17,25
+Bearded collie,18,14,8,10,14,875,41,5795,3,14,25
+Bedlington terrier,12,13,5,10,13,1025,21.5,3605,2,10,21
+Berger allemand,16,19,8,9,11,950,50.5,7010,4,18,25
+Berger americain miniature,18,19,8,8,15,1025,41,5945,3,21,33
+Berger australien,14,19,6,9,14,1000,41,5920,3,18,29
+Berger blanc suisse,16,19,8,9,13,1150,50.5,7210,4,18,27
+Berger de beauce,11,14,8,10,11,825,59.5,7965,4,7,14
+Berger de brie,12,12,7,8,11,1025,50.5,7085,4,9,16
+Berger des pyrenees a poil long,14,20,7,11,15,950,21.5,3530,2,16,29
+Berger hollandais,14,19,7,9,13,850,41,5770,3,17,27
+Berger polonais de plaine,14,15,8,10,13,1025,34,5105,3,11,21
+Bichon a poil frise,20,15,7,7,13,800,13,2360,1,21,33
+Bichon havanais,20,15,6,8,14,900,21.5,3480,2,21,33
+Bichon maltais,14,12,6,9,13,1150,13,2710,1,11,23
+Border collie,15,20,7,8,14,850,34,4930,2,20,32
+Border terrier,16,14,5,8,12,1075,21.5,3655,2,17,27
+Bouledogue francais,19,15,7,5,11,1475,28.5,4895,2,22,31
+Bouvier australien,12,16,5,8,14,1025,28.5,4445,2,15,27
+Bouvier bernois,19,15,11,8,8,1350,59.5,8490,4,15,19
+Bouvier des flandres,12,14,9,10,11,1025,50.5,7085,4,7,14
+Boxer,16,16,7,10,11,1175,50.5,7235,4,15,22
+Braque allemand a poil court,18,19,7,9,13,725,41,5645,3,21,31
+Braque de weimar,16,20,7,10,11,875,50.5,6935,3,19,27
+"Braque francais, type gascogne",17,17,7,8,13,1025,41,5945,3,19,29
+Braque hongrois a poil court,18,20,7,7,13,1025,41,5945,3,24,34
+Buhund norvegien,14,14,6,10,14,1025,34,5105,3,12,23
+Bull terrier,12,15,6,9,12,1250,41,6170,3,12,21
+Bull terrier miniature,14,15,5,11,12,1850,28.5,5270,3,13,22
+Bulldog,14,14,9,8,8,2300,41,7220,4,11,15
+Bulldog continental,14,14,9,8,11,1025,41,5945,3,11,19
+Bullmastiff,13,15,7,9,9,1500,68,9660,5,12,16
+Cairn terrier,13,13,5,11,13,925,21.5,3505,2,10,21
+Caniche,18,19,6,11,13,1100,28.5,4520,2,20,31
+Carlin,19,15,7,5,13,1525,21.5,4105,2,22,33
+Cavalier king charles,19,13,6,9,12,1025,21.5,3605,2,17,27
+Chien d'arret allemand a poil dur,15,18,6,8,14,725,41,5645,3,19,30
+Chien d'eau espagnol,15,17,7,9,12,600,34,4680,2,16,26
+Chien d'eau portugais,18,20,8,8,13,1025,41,5945,3,22,32
+Chien d'eau romagnol,17,16,5,7,13,1000,28.5,4420,2,21,32
+Chien de berger anglais ancestral,16,15,10,9,11,750,50.5,6810,3,12,20
+Chien de berger belge,12,16,6,10,12,725,41,5645,3,12,21
+Chien de berger des shetland,17,18,7,11,12,1025,21.5,3605,2,17,27
+Chien de canaan,12,13,7,12,13,1000,41,5920,3,6,16
+Chien de cour italien,13,14,6,11,13,1025,41,5945,3,10,20
+Chien de leonberg,18,15,11,9,8,1350,68,9510,5,13,16
+Chien de montagne des pyrenees,14,12,8,11,11,1075,68,9235,5,7,13
+Chien de rhodesie a crete dorsale,16,14,7,9,11,1325,50.5,7385,4,14,21
+Chien de saint hubert,13,13,10,10,11,1025,59.5,8165,4,6,13
+Chien du pharaon,16,15,6,9,12,1025,41,5945,3,16,25
+Chien finnois de laponie,16,13,8,10,13,1075,41,5995,3,11,21
+Chien norvegien de macareux,12,12,6,9,12,1025,21.5,3605,2,9,19
+Chihuahua,10,14,4,11,14,1275,10.5,2535,1,9,22
+Chow chow,11,12,9,9,10,1525,41,6445,3,5,12
+Clumber spaniel,14,13,9,6,11,1025,50.5,7085,4,12,19
+Cocker spaniel americain,18,14,9,8,13,1050,28.5,4470,2,15,26
+Cocker spaniel anglais,19,14,8,8,13,850,28.5,4270,2,17,28
+Collie a poil court,15,14,8,10,13,1025,41,5945,3,11,21
+Coton de tulear,20,14,7,6,15,950,13,2510,1,21,35
+Dalmatien,15,16,8,9,11,875,41,5795,3,14,22
+Dandie dinmont terrier,14,13,6,10,13,1025,21.5,3605,2,11,22
+Dobermann,17,18,7,10,11,1175,59.5,8315,4,18,25
+Dogue allemand,14,15,8,10,7,1600,87.5,12100,6,11,12
+Dogue argentin,15,18,8,10,11,1125,59.5,8265,4,15,22
+Dogue de bordeaux,14,14,10,10,11,1625,68,9785,5,8,14
+Dogue du tibet,11,13,10,11,11,1200,77.5,10500,5,3,9
+English springer spaniel,16,17,8,8,13,775,34,4855,2,17,28
+Epagneul breton,14,18,7,9,14,675,28.5,4095,2,16,28
+Epagneul japonais,16,12,6,7,13,900,13,2460,1,15,27
+Epagneul nain continental,18,19,6,10,14,1125,13,2685,1,21,34
+Epagneul pekinois,14,13,7,7,13,1025,13,2585,1,13,25
+Epagneul tibetain,17,13,7,9,13,950,13,2510,1,14,26
+Eurasier,13,14,8,9,12,1225,41,6145,3,10,19
+Field spaniel,18,14,7,8,11,1025,41,5945,3,17,25
+Fox hound anglais,19,16,6,10,11,1025,41,5945,3,19,27
+Fox terrier poil dur,18,16,7,10,13,950,21.5,3530,2,17,28
+Golden retriever,20,16,8,5,13,1025,41,5945,3,23,33
+Griffon a poil dur korthals,18,19,8,8,13,725,41,5645,3,21,31
+Griffon nivernais,17,16,7,9,12,1025,41,5945,3,17,26
+Harrier,19,16,6,10,12,1025,41,5945,3,19,28
+Hokkaido,14,15,7,11,12,1025,41,5945,3,11,20
+Hovawart,17,15,7,8,13,850,50.5,6910,3,17,27
+Husky de siberie,20,17,7,8,13,1000,41,5920,3,22,32
+Komondor,13,13,7,11,11,1025,68,9185,5,8,14
+Kuvasz,14,14,7,10,11,1025,68,9185,5,11,17
+Laika de iakoutie,15,17,9,11,13,1025,41,5945,3,12,22
+Lakeland terrier,14,14,5,8,14,1025,21.5,3605,2,15,27
+Levrier afghan,12,11,6,9,13,1025,41,5945,3,8,18
+Levrier irlandais,15,12,7,9,8,1550,68,9710,5,11,14
+Lhassa apso,14,12,5,9,13,925,21.5,3505,2,12,23
+Malamute de l'alaska,12,15,7,10,14,975,50.5,7035,4,10,20
+Manchester terrier,15,15,5,10,15,1025,21.5,3605,2,15,28
+Mastiff,16,12,8,8,9,1850,87.5,12350,6,12,15
+Matin napolitain,12,10,10,9,9,1025,77.5,10325,5,3,7
+Mudi,14,19,4,10,13,1025,28.5,4445,2,19,30
+Norfolk terrier,18,15,6,10,13,1025,13,2585,1,17,29
+Norwich terrier,18,15,6,10,13,1025,13,2585,1,17,29
+Petit chien hollandais de chasse au gibier d'eau,15,16,7,8,13,1025,28.5,4445,2,16,27
+Petit epagneul de munster,15,16,6,7,12,700,41,5620,3,18,27
+Petit levrier italien,18,14,5,8,13,1000,13,2560,1,19,31
+Pinscher allemand,14,18,5,10,13,950,34,5030,3,17,27
+Pinscher nain,15,17,5,12,14,875,13,2435,1,15,28
+Pointer anglais,17,17,7,8,13,850,41,5770,3,19,29
+Porcelaine,20,18,7,7,11,1025,41,5945,3,24,32
+Presa canario,5,9,8,12,10,1050,68,9210,5,-6,-1
+Puli,14,16,8,10,14,1025,28.5,4445,2,12,24
+Pumi,14,19,5,9,12,1025,28.5,4445,2,19,29
+Retriever de la baie de chesapeake,13,16,8,9,11,1025,50.5,7085,4,12,19
+Retriever de la nouvelle ecosse,17,19,7,7,13,1025,41,5945,3,22,32
+Retriever du labrador,20,19,8,7,12,900,50.5,6960,3,24,33
+Rottweiler,14,17,7,8,9,1200,59.5,8340,4,16,21
+Saint bernard,16,12,10,8,9,1200,77.5,10500,5,10,14
+Saluki,14,15,4,7,13,1025,34,5105,3,18,28
+Samoyede,18,17,7,11,13,1050,41,5970,3,17,27
+Schipperke,14,14,6,11,14,1000,21.5,3580,2,11,23
+Schnauzer geant,14,18,9,10,13,1350,59.5,8490,4,13,22
+Schnauzer nain,16,16,9,10,13,1325,21.5,3905,2,13,24
+Sealyham terrier,15,14,7,11,13,1025,21.5,3605,2,11,22
+Setter anglais,17,15,9,8,12,725,41,5645,3,15,24
+Setter gordon,14,17,9,9,11,775,41,5695,3,13,21
+Setter irlandais rouge,20,16,6,7,13,800,41,5720,3,23,33
+Shar pei,13,12,7,9,10,1225,41,6145,3,9,16
+Shiba,14,12,6,11,13,1575,21.5,4155,2,9,20
+Shih tzu,18,13,6,7,12,925,21.5,3505,2,18,28
+Skye terrier,14,12,7,9,13,1025,28.5,4445,2,10,21
+Sloughi,12,13,5,7,14,1025,41,5945,3,13,24
+Spitz allemand,14,12,6,10,14,2075,21.5,4655,2,10,22
+Spitz des visigoths,16,16,8,8,13,1200,28.5,4620,2,16,27
+Spitz finlandais,17,15,7,10,13,1025,28.5,4445,2,15,26
+Staffordshire bull terrier,17,17,7,9,13,1400,28.5,4820,2,18,29
+Staffordshire terrier americain,15,12,4,11,11,925,41,5845,3,12,20
+Sussex spaniel,14,14,9,8,13,1025,41,5945,3,11,21
+Teckel,16,14,6,11,15,950,21.5,3530,2,13,26
+Terre neuve,20,12,10,8,9,1350,77.5,10650,5,14,18
+Terrier australien,14,16,4,12,13,1025,21.5,3605,2,14,25
+Terrier de boston,19,16,5,8,14,1650,21.5,4230,2,22,34
+Terrier de chasse allemand,14,14,4,8,15,525,21.5,3105,2,16,29
+Terrier ecossais,13,14,7,11,13,1375,21.5,3955,2,9,20
+Terrier irlandais,14,13,4,10,14,1300,28.5,4720,2,13,25
+Terrier jack russell,18,18,6,10,14,875,13,2435,1,20,33
+Terrier kerry blue,14,14,6,12,14,1025,34,5105,3,10,21
+Terrier tcheque,16,12,5,8,13,1025,21.5,3605,2,15,26
+Terrier tibetain,14,14,8,9,13,925,21.5,3505,2,11,22
+Tosa,10,13,6,11,11,1025,87.5,11525,6,6,11
+Welsh corgi pembroke,16,16,7,11,13,1400,28.5,4820,2,14,25
+Welsh springer spaniel,15,16,7,8,13,1025,34,5105,3,16,26
+Welsh terrier,18,16,7,10,13,1050,21.5,3630,2,17,28
+West highland white terrier,17,16,7,12,14,1100,21.5,3680,2,14,26
+Whippet,18,15,4,7,13,900,28.5,4320,2,22,33
+Yorkshire terrier,18,16,7,10,14,1225,13,2785,1,17,30

@@ -34,7 +34,7 @@ format:
     fontsize : 1em
     fig-align: center
     fig-width: 8
-    fig-asp: 0.618 # 1 / pi
+    # fig-asp: 0.618 # 1 / pi
     fig-format: png
     smooth-scroll: true
     date-format: "DD/MM/YYYY"
